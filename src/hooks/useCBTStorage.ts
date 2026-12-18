@@ -33,6 +33,8 @@ const STORAGE_KEYS = {
   examSession: 'marker_cbt_v1_exam_session',
   examRecords: 'marker_cbt_v1_exam_records',
   wrongQuestions: 'marker_cbt_v1_wrong_questions',
+  wrongNoteStreaks: 'marker_cbt_v1_wrong_note_streaks',
+  graduatedWrongQuestions: 'marker_cbt_v1_graduated_wrong_questions',
   bookmarks: 'marker_cbt_v1_bookmarks',
   notes: 'marker_cbt_v1_notes',
   drawings: 'marker_cbt_v1_drawings',
@@ -115,6 +117,7 @@ type StoredExamRecord = {
   answers?: Record<string, AnswerIndex | null>
   bookmarkedQuestionIds?: string[]
   wrongQuestionIds?: string[]
+  graduatedInAttemptCount?: number
   subjectScores: StoredSubjectScore[]
   failedSubjects: string[]
   questionTimings?: Record<string, number>
@@ -163,6 +166,16 @@ function isAnswerIndex(value: unknown): value is AnswerIndex {
 
 function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item: unknown) => typeof item === 'string')
+}
+
+function isWrongNoteStreaks(value: unknown): value is Record<string, number> {
+  return (
+    isRecord(value) &&
+    Object.values(value).every(
+      (streak: unknown) =>
+        typeof streak === 'number' && Number.isInteger(streak) && streak >= 0,
+    )
+  )
 }
 
 function isStoredCustomColors(value: unknown): value is StoredCustomColors {
@@ -462,6 +475,10 @@ function isStoredExamRecord(value: unknown): value is StoredExamRecord {
     (value.answers === undefined || isAnswersRecord(value.answers)) &&
     (value.bookmarkedQuestionIds === undefined || isStringArray(value.bookmarkedQuestionIds)) &&
     (value.wrongQuestionIds === undefined || isStringArray(value.wrongQuestionIds)) &&
+    (value.graduatedInAttemptCount === undefined ||
+      (Number.isInteger(value.graduatedInAttemptCount) &&
+        typeof value.graduatedInAttemptCount === 'number' &&
+        value.graduatedInAttemptCount >= 0)) &&
     (value.questionTimings === undefined ||
       isQuestionTimingsRecord(value.questionTimings))
   )
@@ -672,6 +689,18 @@ export function useCBTStorage() {
         isStringArray,
         reportError,
       ),
+      wrongNoteStreaks: readStorage(
+        STORAGE_KEYS.wrongNoteStreaks,
+        {},
+        isWrongNoteStreaks,
+        reportError,
+      ),
+      graduatedWrongNoteIds: readStorage(
+        STORAGE_KEYS.graduatedWrongQuestions,
+        [],
+        isStringArray,
+        reportError,
+      ),
       bookmarkedQuestionIds: readStorage(
         STORAGE_KEYS.bookmarks,
         [],
@@ -704,6 +733,12 @@ export function useCBTStorage() {
   const [examRecords, setExamRecords] = useState<ExamRecord[]>(initialStorage.examRecords)
   const [wrongQuestionIds, setWrongQuestionIds] = useState<string[]>(
     initialStorage.wrongQuestionIds,
+  )
+  const [wrongNoteStreaks, setWrongNoteStreaks] = useState<Record<string, number>>(
+    initialStorage.wrongNoteStreaks,
+  )
+  const [graduatedWrongNoteIds, setGraduatedWrongNoteIds] = useState<string[]>(
+    initialStorage.graduatedWrongNoteIds,
   )
   const [bookmarkedQuestionIds, setBookmarkedQuestionIds] = useState<string[]>(
     initialStorage.bookmarkedQuestionIds,
@@ -821,6 +856,12 @@ export function useCBTStorage() {
           case STORAGE_KEYS.bookmarks:
             isValid = isStringArray(value)
             break
+          case STORAGE_KEYS.wrongNoteStreaks:
+            isValid = isWrongNoteStreaks(value)
+            break
+          case STORAGE_KEYS.graduatedWrongQuestions:
+            isValid = isStringArray(value)
+            break
           case STORAGE_KEYS.notes:
             isValid = isQuestionNotes(value)
             break
@@ -868,6 +909,18 @@ export function useCBTStorage() {
       if (hasDataKey(STORAGE_KEYS.wrongQuestions)) {
         const value = data[STORAGE_KEYS.wrongQuestions]
         if (isStringArray(value)) setWrongQuestionIds(value)
+      }
+      if (hasDataKey(STORAGE_KEYS.wrongNoteStreaks)) {
+        const value = data[STORAGE_KEYS.wrongNoteStreaks]
+        if (isWrongNoteStreaks(value)) setWrongNoteStreaks(value)
+      } else if (hasDataKey(STORAGE_KEYS.wrongQuestions)) {
+        setWrongNoteStreaks({})
+      }
+      if (hasDataKey(STORAGE_KEYS.graduatedWrongQuestions)) {
+        const value = data[STORAGE_KEYS.graduatedWrongQuestions]
+        if (isStringArray(value)) setGraduatedWrongNoteIds(value)
+      } else if (hasDataKey(STORAGE_KEYS.wrongQuestions)) {
+        setGraduatedWrongNoteIds([])
       }
       if (hasDataKey(STORAGE_KEYS.bookmarks)) {
         const value = data[STORAGE_KEYS.bookmarks]
@@ -1009,6 +1062,18 @@ export function useCBTStorage() {
   }, [reportStorageError, wrongQuestionIds])
 
   useEffect(() => {
+    writeStorage(STORAGE_KEYS.wrongNoteStreaks, wrongNoteStreaks, reportStorageError)
+  }, [reportStorageError, wrongNoteStreaks])
+
+  useEffect(() => {
+    writeStorage(
+      STORAGE_KEYS.graduatedWrongQuestions,
+      graduatedWrongNoteIds,
+      reportStorageError,
+    )
+  }, [graduatedWrongNoteIds, reportStorageError])
+
+  useEffect(() => {
     writeStorage(STORAGE_KEYS.bookmarks, bookmarkedQuestionIds, reportStorageError)
   }, [bookmarkedQuestionIds, reportStorageError])
 
@@ -1131,11 +1196,18 @@ export function useCBTStorage() {
 
   const removeWrongQuestion = useCallback((questionId: string) => {
     setWrongQuestionIds((current) => current.filter((id) => id !== questionId))
+    setWrongNoteStreaks((current) => {
+      if (!(questionId in current)) return current
+      const next = { ...current }
+      delete next[questionId]
+      return next
+    })
   }, [])
 
   const clearWrongQuestions = useCallback((certId?: CertId) => {
     if (!certId) {
       setWrongQuestionIds([])
+      setWrongNoteStreaks({})
       return
     }
     const certQuestionIds = new Set(
@@ -1144,17 +1216,59 @@ export function useCBTStorage() {
         .map((question) => question.id),
     )
     setWrongQuestionIds((current) => current.filter((id) => !certQuestionIds.has(id)))
+    setWrongNoteStreaks((current) => {
+      const next = { ...current }
+      certQuestionIds.forEach((questionId) => delete next[questionId])
+      return next
+    })
   }, [allQuestions])
 
+  // Defer per-answer notifications so streaks change only after submission.
   const recordQuestionResult = useCallback(
-    (questionId: string, isCorrect: boolean) => {
-      if (isCorrect) {
-        removeWrongQuestion(questionId)
-      } else {
-        addWrongQuestion(questionId)
+    (_questionId: string, _isCorrect: boolean) => undefined,
+    [],
+  )
+
+  const recordExamOutcome = useCallback(
+    (record: ExamRecord): number => {
+      if (record.mode === 'study') return 0
+
+      const questionsById = new Map(allQuestions.map((question) => [question.id, question]))
+      const nextWrongIds = new Set(wrongQuestionIds)
+      const nextStreaks = { ...wrongNoteStreaks }
+      const graduatedInAttempt: string[] = []
+
+      new Set(record.questionIds).forEach((questionId) => {
+        const question = questionsById.get(questionId)
+        if (!question) return
+
+        if (record.answers[questionId] !== question.answerIndex) {
+          nextWrongIds.add(questionId)
+          nextStreaks[questionId] = 0
+          return
+        }
+
+        if (!nextWrongIds.has(questionId)) return
+        const streak = (nextStreaks[questionId] ?? 0) + 1
+        if (streak >= 2) {
+          nextWrongIds.delete(questionId)
+          delete nextStreaks[questionId]
+          graduatedInAttempt.push(questionId)
+        } else {
+          nextStreaks[questionId] = streak
+        }
+      })
+
+      setWrongQuestionIds([...nextWrongIds])
+      setWrongNoteStreaks(nextStreaks)
+      if (graduatedInAttempt.length > 0) {
+        setGraduatedWrongNoteIds((current) => [
+          ...new Set([...current, ...graduatedInAttempt]),
+        ])
       }
+      return graduatedInAttempt.length
     },
-    [addWrongQuestion, removeWrongQuestion],
+    [allQuestions, wrongNoteStreaks, wrongQuestionIds],
   )
 
   const toggleBookmark = (questionId: string) => {
@@ -1228,6 +1342,11 @@ export function useCBTStorage() {
     if (removedIds.size === 0) return
 
     setWrongQuestionIds((current) => current.filter((id) => !removedIds.has(id)))
+    setWrongNoteStreaks((current) => {
+      const next = { ...current }
+      removedIds.forEach((id) => delete next[id])
+      return next
+    })
     setBookmarkedQuestionIds((current) => current.filter((id) => !removedIds.has(id)))
     setDrawings((current) => {
       const next = { ...current }
@@ -1341,11 +1460,14 @@ export function useCBTStorage() {
     examRecords,
     addExamRecord,
     wrongQuestionIds,
+    wrongNoteStreaks,
+    graduatedWrongNoteIds,
     addWrongQuestion,
     removeWrongQuestion,
     graduateQuestion: removeWrongQuestion,
     clearWrongQuestions,
     recordQuestionResult,
+    recordExamOutcome,
     bookmarkedQuestionIds,
     toggleBookmark,
     notes,

@@ -151,6 +151,7 @@ export interface ExamRecord {
   answers: Record<string, AnswerIndex | null>
   bookmarkedQuestionIds: string[]
   wrongQuestionIds: string[]
+  graduatedInAttemptCount?: number
   subjectScores: SubjectScore[]
   failedSubjects: string[]
   questionTimings?: Record<string, number>

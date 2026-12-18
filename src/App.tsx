@@ -247,9 +247,12 @@ function App() {
   }
 
   const examCompleted = useCallback((record: ExamRecord) => {
-    setLastResult(record)
+    const graduatedInAttemptCount = storage.recordExamOutcome(record)
+    const completedRecord = { ...record, graduatedInAttemptCount }
+    storage.addExamRecord(completedRecord)
+    setLastResult(completedRecord)
     setScreen('result')
-  }, [])
+  }, [storage.addExamRecord, storage.recordExamOutcome])
 
   return (
     <div className="app-shell">

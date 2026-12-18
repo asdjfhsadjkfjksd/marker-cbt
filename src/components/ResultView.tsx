@@ -201,6 +201,8 @@ export function ResultView({
         .result-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:30px}
         .result-empty{padding:28px;border:1px dashed var(--color-border);border-radius:10px;color:var(--color-muted);text-align:center}
         .result-grade-note{margin:8px 0 0;color:var(--color-muted);font-size:.8rem}
+        .result-graduation-notice{margin:12px 0 0;padding:10px 12px;border:1px solid color-mix(in srgb,var(--color-primary) 24%,var(--color-border));border-radius:8px;background:color-mix(in srgb,var(--color-primary) 6%,var(--color-card));color:var(--color-primary);font-size:.82rem;line-height:1.55;word-break:keep-all;overflow-wrap:break-word}
+        .result-graduation-notice strong{font-variant-numeric:tabular-nums}
         .dwell-insight{display:grid;gap:12px;margin-top:24px;padding:17px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-card);color:var(--color-text);word-break:keep-all;overflow-wrap:break-word}
         .dwell-insight h2{margin:0;font-size:1.04rem}
         .dwell-average{margin:0;color:var(--color-muted);font-size:.86rem}
@@ -246,6 +248,13 @@ export function ResultView({
           </span>
         </div>
       </section>
+
+      {(record.graduatedInAttemptCount ?? 0) > 0 && (
+        <p className="result-graduation-notice" role="status">
+          연속 2회 정답으로 오답{' '}
+          <strong>{record.graduatedInAttemptCount}</strong>문항이 자동 졸업했습니다.
+        </p>
+      )}
 
       {timedQuestions.length > 0 && (
         <section className="dwell-insight" aria-labelledby="dwell-insight-heading">
