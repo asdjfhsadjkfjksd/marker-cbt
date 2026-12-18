@@ -180,6 +180,25 @@ export function MiniCalculator({ onClose }: MiniCalculatorProps) {
     return () => window.removeEventListener('resize', clampCurrentPosition)
   }, [clampCurrentPosition])
 
+  useEffect(() => {
+    const handleGlobalKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      if (
+        document.querySelector(
+          '[aria-modal="true"],[data-overlay="settings-popover"],[data-overlay="tools-popover"]',
+        )
+      ) {
+        return
+      }
+      event.preventDefault()
+      event.stopPropagation()
+      onClose()
+    }
+
+    window.addEventListener('keydown', handleGlobalKeyDown, true)
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown, true)
+  }, [onClose])
+
   useLayoutEffect(() => {
     clampCurrentPosition()
   }, [clampCurrentPosition])
@@ -307,20 +326,6 @@ export function MiniCalculator({ onClose }: MiniCalculatorProps) {
   )
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Escape') {
-      if (
-        document.querySelector(
-          '[aria-modal="true"],[data-overlay="settings-popover"],[data-overlay="tools-popover"]',
-        )
-      ) {
-        return
-      }
-      event.preventDefault()
-      event.stopPropagation()
-      onClose()
-      return
-    }
-
     const keyMap: Record<string, CalculatorAction> = {
       '*': '×',
       '/': '÷',

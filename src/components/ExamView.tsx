@@ -179,7 +179,9 @@ export function ExamView({
   const [toolsOpen, setToolsOpen] = useState(false)
   const [calculatorOpen, setCalculatorOpen] = useState(false)
   const [hideStudyAnswers, setHideStudyAnswers] = useState(false)
-  const [isRevealed, setIsRevealed] = useState(false)
+  const [revealedQuestionId, setRevealedQuestionId] = useState<string | null>(
+    null,
+  )
   const timingRef = useRef<{
     elapsedMs: Record<string, number>
     activeQuestionId: string | null
@@ -637,7 +639,9 @@ export function ExamView({
           '[data-overlay="tools-popover"], [data-exam-tool="mini-calculator"]',
         )
       ) {
-        setIsRevealed((revealed) => !revealed)
+        setRevealedQuestionId((revealedId) =>
+          revealedId === current.id ? null : current.id,
+        )
         event.preventDefault()
         return
       }
@@ -778,7 +782,7 @@ export function ExamView({
     const questionTimings = flushQuestionTiming()
     timingRef.current.activeQuestionId = null
     timingRef.current.startedAt = null
-    setIsRevealed(false)
+    setRevealedQuestionId(null)
     setSession((current) => ({
       ...current,
       currentQuestionIndex: index,
@@ -849,7 +853,8 @@ export function ExamView({
   const correctDisplayNumber = displayNumberForOriginal(currentQuestion.answerIndex)
   const isPractice = session.mode === 'practice'
   const isStudy = session.mode === 'study'
-  const showStudyAnswers = !hideStudyAnswers || isRevealed
+  const isMemorizeRevealed = revealedQuestionId === currentQuestion.id
+  const showStudyAnswers = !hideStudyAnswers || isMemorizeRevealed
   const completionLabel = isPractice ? '학습 완료 및 결과 보기' : '답안 제출'
 
   return (
@@ -1032,7 +1037,7 @@ export function ExamView({
                 type="button"
                 aria-pressed={hideStudyAnswers}
                 onClick={() => {
-                  if (!hideStudyAnswers) setIsRevealed(false)
+                  if (!hideStudyAnswers) setRevealedQuestionId(null)
                   setHideStudyAnswers((hidden) => !hidden)
                 }}
               >
@@ -1199,9 +1204,13 @@ export function ExamView({
             <button
               className="study-reveal-button"
               type="button"
-              onClick={() => setIsRevealed((revealed) => !revealed)}
+              onClick={() =>
+                setRevealedQuestionId((revealedId) =>
+                  revealedId === currentQuestion.id ? null : currentQuestion.id,
+                )
+              }
             >
-              {isRevealed ? '정답 · 해설 숨기기 (Space)' : '정답 · 해설 확인 (Space)'}
+              {isMemorizeRevealed ? '정답 · 해설 숨기기 (Space)' : '정답 · 해설 확인 (Space)'}
             </button>
           )}
 
