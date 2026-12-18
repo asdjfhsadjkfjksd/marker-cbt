@@ -307,6 +307,20 @@ export function MiniCalculator({ onClose }: MiniCalculatorProps) {
   )
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape') {
+      if (
+        document.querySelector(
+          '[aria-modal="true"],[data-overlay="settings-popover"],[data-overlay="tools-popover"]',
+        )
+      ) {
+        return
+      }
+      event.preventDefault()
+      event.stopPropagation()
+      onClose()
+      return
+    }
+
     const keyMap: Record<string, CalculatorAction> = {
       '*': '×',
       '/': '÷',
@@ -373,6 +387,7 @@ export function MiniCalculator({ onClose }: MiniCalculatorProps) {
       ref={calculatorRef}
       className={`mini-calculator${isDragging ? ' is-dragging' : ''}`}
       data-exam-tool="mini-calculator"
+      data-overlay="mini-calculator"
       role="dialog"
       aria-label="미니 계산기"
       style={{ left: floatingPosition.x, top: floatingPosition.y }}

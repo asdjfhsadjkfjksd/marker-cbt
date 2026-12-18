@@ -5,7 +5,7 @@ import { useCBTStorage } from '../hooks/useCBTStorage'
 type SettingsPopoverProps = {
   id: string
   storage: ReturnType<typeof useCBTStorage>
-  onClose: () => void
+  onClose: (restoreFocus?: boolean) => void
 }
 
 const themes: { id: ThemeId; label: string }[] = [
@@ -67,6 +67,11 @@ export function SettingsPopover({ id, storage, onClose }: SettingsPopoverProps) 
   const defaults = themeColors[preferences.theme]
 
   useEffect(() => {
+    const firstFocusable = popoverRef.current?.querySelector<HTMLElement>(
+      'button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex]:not([tabindex="-1"])',
+    )
+    firstFocusable?.focus()
+
     const handlePointerDown = (event: PointerEvent) => {
       if (
         event.target instanceof Element &&
@@ -83,10 +88,11 @@ export function SettingsPopover({ id, storage, onClose }: SettingsPopoverProps) 
       }
     }
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose()
-        event.preventDefault()
-      }
+      if (event.key !== 'Escape') return
+      if (document.querySelector('[aria-modal="true"]')) return
+      event.preventDefault()
+      event.stopPropagation()
+      onClose(true)
     }
 
     document.addEventListener('pointerdown', handlePointerDown)
@@ -105,6 +111,7 @@ export function SettingsPopover({ id, storage, onClose }: SettingsPopoverProps) 
       role="dialog"
       aria-label="화면 설정"
       data-shortcuts-disabled
+      data-overlay="settings-popover"
     >
       <style>{`
         .settings-popover{--color-text:var(--color-card-text);--color-muted:var(--color-card-muted);--color-border:var(--color-card-border);position:absolute;z-index:40;top:calc(100% + 10px);right:0;width:min(380px,calc(100vw - 32px));max-height:calc(100vh - 100px);overflow-y:auto;padding:17px;border:1px solid color-mix(in srgb,var(--color-border) 55%,transparent);border-radius:10px;background:var(--color-card);color:var(--color-text);box-shadow:0 16px 38px rgba(0,0,0,.18)}
@@ -115,7 +122,7 @@ export function SettingsPopover({ id, storage, onClose }: SettingsPopoverProps) 
         .settings-choice-row{display:flex;flex-wrap:wrap;gap:6px}
         .settings-font-scale{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 12px}
         .settings-font-slider{width:100%;margin:0;accent-color:var(--color-primary)}
-        .settings-font-value{min-width:48px;color:var(--color-text);font-family:var(--mono);font-size:.78rem;text-align:right}
+        .settings-font-value{min-width:48px;color:var(--color-text);font-size:.78rem;font-variant-numeric:tabular-nums;text-align:right}
         .settings-font-actions{display:flex;justify-content:flex-end;margin-top:8px}
         .settings-choice,.settings-reset,.settings-position{min-height:32px;padding:6px 9px;border:1px solid color-mix(in srgb,var(--color-border) 50%,transparent);border-radius:6px;background:var(--color-card);color:var(--color-text);font:inherit;font-size:.75rem}
         .settings-choice[aria-pressed=true],.settings-position[aria-pressed=true]{border-color:var(--color-primary);background:var(--color-primary);color:var(--color-on-primary,var(--color-card));font-weight:700}

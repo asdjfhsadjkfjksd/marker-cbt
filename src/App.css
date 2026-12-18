@@ -39,6 +39,10 @@ button:disabled {
   background: var(--color-background);
 }
 
+.app-header.is-settings-open {
+  z-index: 60;
+}
+
 .brand-mark {
   display: inline-flex;
   flex: 0 0 auto;
@@ -1056,6 +1060,11 @@ kbd {
     flex-wrap: wrap;
     gap: 10px;
     padding: 12px 16px;
+  }
+
+  .app-header.is-settings-open {
+    position: relative;
+    z-index: 60;
   }
 
   .header-controls {

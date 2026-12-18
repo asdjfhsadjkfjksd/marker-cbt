@@ -173,6 +173,7 @@ export function ExamView({
   const [showSubmitConfirmation, setShowSubmitConfirmation] = useState(false)
   const submitDialogRef = useRef<HTMLElement | null>(null)
   const submitTriggerRef = useRef<HTMLElement | null>(null)
+  const restoredBackupVersionRef = useRef(0)
   const [omrFilter, setOmrFilter] = useState<OmrFilter>('all')
   const [toolsOpen, setToolsOpen] = useState(false)
   const [calculatorOpen, setCalculatorOpen] = useState(false)
@@ -294,10 +295,22 @@ export function ExamView({
   }, [saveExamSession, session])
 
   useEffect(() => {
-    if (storage.backupRestoreVersion === 0 || !storage.examSession) return
+    if (
+      storage.backupRestoreVersion === 0 ||
+      storage.backupRestoreVersion === restoredBackupVersionRef.current
+    ) {
+      return
+    }
+    restoredBackupVersionRef.current = storage.backupRestoreVersion
+    if (!storage.examSession) return
     submittedRef.current = false
-    setSession(storage.examSession)
-  }, [storage.backupRestoreVersion])
+    const restoredSession = storage.resolveExamSession(storage.examSession)
+    if (!restoredSession) {
+      onExit()
+      return
+    }
+    setSession(restoredSession)
+  }, [onExit, storage.backupRestoreVersion, storage.examSession, storage.resolveExamSession])
 
   useEffect(() => {
     const timerId = window.setInterval(() => {
@@ -445,9 +458,23 @@ export function ExamView({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (Boolean(document.querySelector('[aria-modal="true"]'))) return
 
-      if (toolsOpen && event.key === 'Escape') {
-        setToolsOpen(false)
-        event.preventDefault()
+      const settingsOpen = Boolean(
+        document.querySelector('[data-overlay="settings-popover"]'),
+      )
+      if (settingsOpen) return
+
+      if (event.key === 'Escape') {
+        if (toolsOpen) {
+          setToolsOpen(false)
+          event.preventDefault()
+          event.stopPropagation()
+          return
+        }
+        if (calculatorOpen) {
+          setCalculatorOpen(false)
+          event.preventDefault()
+          event.stopPropagation()
+        }
         return
       }
 
@@ -783,6 +810,7 @@ export function ExamView({
                 id="exam-tools-popover"
                 role="dialog"
                 aria-label="시험장 도구"
+                data-overlay="tools-popover"
               >
                 <h2>도구</h2>
                 <section className="exam-tools-section" aria-labelledby="exam-display-tools">

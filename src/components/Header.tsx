@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { SlidersHorizontal } from 'lucide-react'
 import { useCBTStorage } from '../hooks/useCBTStorage'
 import { BrandLogo } from './BrandLogo'
@@ -11,11 +11,17 @@ type HeaderProps = {
 
 export function Header({ storage, onNavigateHome }: HeaderProps) {
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const closeSettings = useCallback(() => setSettingsOpen(false), [])
+  const settingsTriggerRef = useRef<HTMLButtonElement>(null)
+  const closeSettings = useCallback((restoreFocus = false) => {
+    setSettingsOpen(false)
+    if (restoreFocus) {
+      window.requestAnimationFrame(() => settingsTriggerRef.current?.focus())
+    }
+  }, [])
   const hasStorageError = Object.keys(storage.storageErrors).length > 0
 
   return (
-    <header className="app-header">
+    <header className={`app-header${settingsOpen ? ' is-settings-open' : ''}`}>
       <style>{`
         .app-header{padding-inline:max(28px,calc((100vw - 1160px) / 2))}
         @media(max-width:760px){.app-header{padding-inline:16px}}
@@ -40,13 +46,17 @@ export function Header({ storage, onNavigateHome }: HeaderProps) {
             .settings-anchor .setting-button:hover{border-color:var(--color-primary);background:color-mix(in srgb,var(--color-primary) 7%,var(--color-card))}
           `}</style>
           <button
+            ref={settingsTriggerRef}
             className="setting-button"
             type="button"
             data-settings-trigger
             aria-haspopup="dialog"
             aria-expanded={settingsOpen}
             aria-controls="marker-settings-popover"
-            onClick={() => setSettingsOpen((open) => !open)}
+            onClick={() => {
+              if (settingsOpen) closeSettings(true)
+              else setSettingsOpen(true)
+            }}
           >
             <SlidersHorizontal size={15} strokeWidth={1.8} aria-hidden="true" />
             화면 설정

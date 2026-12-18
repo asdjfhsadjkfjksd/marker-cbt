@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Play } from 'lucide-react'
 import { CERTIFICATES } from '../data/questions'
 import { useCBTStorage } from '../hooks/useCBTStorage'
@@ -77,6 +77,11 @@ export function HomeView({
       ? allQuestions.filter((question) => examSession.questionIds.includes(question.id))
       : allQuestions.filter((question) => question.certId === examSession.certId)
     : []
+  useEffect(() => {
+    if (examSession && resumableQuestions.length === 0) {
+      storage.clearExamSession()
+    }
+  }, [examSession, resumableQuestions.length, storage.clearExamSession])
   const answeredCount = examSession
     ? resumableQuestions.filter(
         (question) =>
@@ -171,7 +176,7 @@ export function HomeView({
         </div>
       </section>
 
-      {examSession && sessionCertificate && (
+      {examSession && sessionCertificate && resumableQuestions.length > 0 && (
         <section className="resume-banner" aria-labelledby="resume-title">
           <div className="resume-mark" aria-hidden="true">
             <Play size={19} fill="currentColor" strokeWidth={1.8} />

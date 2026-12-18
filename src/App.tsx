@@ -161,7 +161,12 @@ function App() {
 
   const resumeExam = () => {
     if (storage.examSession) {
-      storage.examSession.bookmarkedQuestionIds.forEach((questionId) => {
+      const resolvedSession = storage.resolveExamSession(storage.examSession)
+      if (!resolvedSession) {
+        setScreen('home')
+        return
+      }
+      resolvedSession.bookmarkedQuestionIds.forEach((questionId) => {
         if (!storage.bookmarkedQuestionIds.includes(questionId)) {
           storage.toggleBookmark(questionId)
         }
@@ -220,6 +225,7 @@ function App() {
   }, [closeHomeExitConfirmation, showExitConfirmation])
 
   const navigateHome = (event?: ReactMouseEvent<HTMLButtonElement>) => {
+    if (document.querySelector('[aria-modal="true"]')) return
     if (screen === 'home') {
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return

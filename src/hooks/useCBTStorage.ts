@@ -350,6 +350,57 @@ function normalizeExamSession(value: StoredExamSession): ExamSession {
   }
 }
 
+function filterQuestionRecord<T>(
+  record: Record<string, T>,
+  validQuestionIds: Set<string>,
+): Record<string, T> {
+  const filtered: Record<string, T> = {}
+  Object.entries(record).forEach(([questionId, value]) => {
+    if (validQuestionIds.has(questionId)) filtered[questionId] = value
+  })
+  return filtered
+}
+
+function reconcileExamSession(
+  session: ExamSession,
+  availableQuestions: Question[],
+): ExamSession | null {
+  const availableIds = new Set(availableQuestions.map((question) => question.id))
+  const sourceQuestionIds =
+    session.questionIds.length > 0
+      ? session.questionIds
+      : availableQuestions
+          .filter((question) => question.certId === session.certId)
+          .map((question) => question.id)
+  const questionIds = sourceQuestionIds.filter((questionId) =>
+    availableIds.has(questionId),
+  )
+  if (questionIds.length === 0) return null
+
+  const validQuestionIds = new Set(questionIds)
+  const removedBeforeCurrent = sourceQuestionIds
+    .slice(0, session.currentQuestionIndex)
+    .filter((questionId) => !availableIds.has(questionId)).length
+
+  return {
+    ...session,
+    questionIds,
+    answers: filterQuestionRecord(session.answers, validQuestionIds),
+    eliminatedChoices: filterQuestionRecord(
+      session.eliminatedChoices,
+      validQuestionIds,
+    ),
+    choiceOrders: filterQuestionRecord(session.choiceOrders, validQuestionIds),
+    bookmarkedQuestionIds: session.bookmarkedQuestionIds.filter((questionId) =>
+      validQuestionIds.has(questionId),
+    ),
+    currentQuestionIndex: Math.min(
+      Math.max(session.currentQuestionIndex - removedBeforeCurrent, 0),
+      questionIds.length - 1,
+    ),
+  }
+}
+
 function isStoredSubjectScore(value: unknown): value is StoredSubjectScore {
   return (
     isRecord(value) &&
@@ -551,6 +602,24 @@ export function useCBTStorage() {
       isStoredUserPreferences,
       reportError,
     )
+    const customQuestions = readStorage(
+      STORAGE_KEYS.customQuestions,
+      [],
+      isStoredCustomQuestions,
+      reportError,
+    ).map((question) => ({ ...question, isCustom: true }))
+    const availableQuestions = [
+      ...BUILT_IN_QUESTIONS,
+      ...PACK_QUESTIONS,
+      ...customQuestions,
+    ]
+    const storedSession = readStorage<StoredExamSession | null>(
+      STORAGE_KEYS.examSession,
+      null,
+      (value: unknown): value is StoredExamSession | null =>
+        value === null || isStoredExamSession(value),
+      reportError,
+    )
 
     return {
       errors,
@@ -563,16 +632,13 @@ export function useCBTStorage() {
           storedPreferences.customColors?.wrongColor ??
           DEFAULT_SEMANTIC_COLORS.wrongColor,
       },
-      examSession: (() => {
-        const storedSession = readStorage<StoredExamSession | null>(
-          STORAGE_KEYS.examSession,
-          null,
-          (value: unknown): value is StoredExamSession | null =>
-            value === null || isStoredExamSession(value),
-          reportError,
-        )
-        return storedSession === null ? null : normalizeExamSession(storedSession)
-      })(),
+      examSession:
+        storedSession === null
+          ? null
+          : reconcileExamSession(
+              normalizeExamSession(storedSession),
+              availableQuestions,
+            ),
       examRecords: readStorage(
         STORAGE_KEYS.examRecords,
         [],
@@ -600,12 +666,7 @@ export function useCBTStorage() {
         isQuestionDrawings,
         reportError,
       ),
-      customQuestions: readStorage(
-        STORAGE_KEYS.customQuestions,
-        [],
-        isStoredCustomQuestions,
-        reportError,
-      ).map((question) => ({ ...question, isCustom: true })),
+      customQuestions,
     }
   })
 
@@ -639,6 +700,22 @@ export function useCBTStorage() {
     () => [...BUILT_IN_QUESTIONS, ...PACK_QUESTIONS, ...customQuestions],
     [customQuestions],
   )
+  const resolveExamSession = useCallback(
+    (session: ExamSession | null): ExamSession | null => {
+      const resolved = session
+        ? reconcileExamSession(session, allQuestions)
+        : null
+      setExamSession(resolved)
+      return resolved
+    },
+    [allQuestions],
+  )
+
+  useEffect(() => {
+    setExamSession((current) =>
+      current ? reconcileExamSession(current, allQuestions) : null,
+    )
+  }, [allQuestions])
 
   const reportStorageError = useCallback((key: string, message: string | null) => {
     setStorageErrors((current) => {
@@ -1239,6 +1316,7 @@ export function useCBTStorage() {
     setHideMarkerToolbar,
     examSession,
     saveExamSession,
+    resolveExamSession,
     updateExamSession,
     clearExamSession,
     examRecords,
