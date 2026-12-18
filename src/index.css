@@ -158,7 +158,7 @@ html[data-theme='dark'] {
   --sans: Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR',
     system-ui, sans-serif;
   --heading: var(--sans);
-  --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', ui-monospace, monospace;
+  --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', var(--sans), monospace;
 
   font-family: var(--sans);
   font-size: calc(var(--font-size-base) * var(--font-scale));
@@ -219,6 +219,7 @@ input,
 select,
 textarea {
   font: inherit;
+  font-family: inherit;
 }
 
 button {

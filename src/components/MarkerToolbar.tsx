@@ -312,7 +312,7 @@ export function MarkerToolbar({
     .marker-toolbar .marker-swatch{width:19px;height:19px;padding:0;border:2px solid var(--color-card);border-radius:50%;box-shadow:0 0 0 1px color-mix(in srgb,var(--color-border) 65%,transparent);cursor:pointer}
     .marker-toolbar .marker-swatch[aria-pressed=true]{box-shadow:0 0 0 2px var(--color-primary)}
     .marker-toolbar .marker-color-picker{width:25px;height:25px;padding:2px;border:1px solid color-mix(in srgb,var(--color-border) 55%,transparent);border-radius:5px;background:var(--color-card);cursor:pointer}
-    .marker-toolbar .marker-width-button{min-width:28px;padding-inline:6px;font-family:var(--mono)}
+    .marker-toolbar .marker-width-button{min-width:28px;padding-inline:6px;font-family:var(--sans);font-variant-numeric:tabular-nums}
     .marker-toolbar .marker-action-button,.marker-toolbar .marker-layout-button{font-size:.69rem}
     .marker-toolbar .marker-action-button[aria-pressed=true]{border-color:var(--color-highlight);background:color-mix(in srgb,var(--color-highlight) 15%,var(--color-card));color:var(--color-text)}
     .marker-toolbar .marker-action-button:disabled{cursor:not-allowed;opacity:.45}

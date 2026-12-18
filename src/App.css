@@ -63,9 +63,10 @@ button:disabled {
   border-radius: 8px;
   background: var(--color-primary);
   color: var(--color-on-primary, var(--color-card));
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 19px;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 
 .brand-wordmark {
@@ -81,9 +82,10 @@ button:disabled {
 .brand-wordmark span {
   margin-top: 3px;
   color: var(--color-muted);
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 9px;
   letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
 }
 
 .header-controls,
@@ -123,8 +125,9 @@ button:disabled {
 .font-size-button {
   min-width: 34px;
   padding-inline: 8px;
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .header-divider {
@@ -173,10 +176,11 @@ button:disabled {
 .eyebrow {
   margin: 0 0 10px;
   color: var(--color-muted);
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 0.68rem;
   font-weight: 600;
   letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
 }
 
 .intro-copy h1 {
@@ -209,10 +213,11 @@ button:disabled {
 }
 
 .summary-number {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 1.65rem;
   font-weight: 700;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 .summary-label {
@@ -407,8 +412,9 @@ button:disabled {
 
 .card-question-count {
   color: var(--color-muted);
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .certificate-card h3 {
@@ -505,7 +511,7 @@ button:disabled {
 }
 
 .exam-timer strong {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 1.35rem;
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
@@ -557,9 +563,10 @@ button:disabled {
 .question-number {
   margin: 0;
   color: var(--color-muted);
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 0.72rem;
   letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
 }
 
 .question-number strong {
@@ -600,8 +607,9 @@ kbd {
   border-radius: 4px;
   background: var(--color-background);
   color: var(--color-muted);
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .question-prompt {
@@ -624,10 +632,11 @@ kbd {
   display: block;
   margin-bottom: 8px;
   color: var(--color-primary);
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 0.67rem;
   font-weight: 700;
   letter-spacing: 0.1em;
+  font-variant-numeric: tabular-nums;
 }
 
 .historical-source p {
@@ -650,10 +659,11 @@ kbd {
   display: block;
   margin-bottom: 8px;
   color: var(--color-muted);
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 0.64rem;
   font-weight: 700;
   letter-spacing: 0.1em;
+  font-variant-numeric: tabular-nums;
 }
 
 .question-content-block pre {
@@ -710,9 +720,10 @@ kbd {
   border: 1px solid color-mix(in srgb, var(--color-border) 65%, transparent);
   border-radius: 50%;
   color: var(--color-muted);
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 0.72rem;
   font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
 
 .is-selected .answer-marker {
@@ -809,9 +820,10 @@ kbd {
 
 .omr-progress {
   color: var(--color-primary);
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 0.82rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .omr-legend {
@@ -866,7 +878,7 @@ kbd {
   border-radius: 6px;
   background: var(--color-card);
   color: var(--color-text);
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
 }
@@ -989,11 +1001,12 @@ kbd {
 
 .result-score {
   margin-top: 16px;
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: clamp(4rem, 12vw, 7rem);
   font-weight: 750;
   letter-spacing: -0.08em;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 .result-score span {
