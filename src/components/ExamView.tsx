@@ -130,6 +130,7 @@ function createExamRecord(
       failedSubjects.length === 0,
     subjectScores,
     failedSubjects,
+    questionTimings: session.questionTimings,
   }
 }
 
@@ -177,6 +178,22 @@ export function ExamView({
   const [omrFilter, setOmrFilter] = useState<OmrFilter>('all')
   const [toolsOpen, setToolsOpen] = useState(false)
   const [calculatorOpen, setCalculatorOpen] = useState(false)
+  const [hideStudyAnswers, setHideStudyAnswers] = useState(false)
+  const [isRevealed, setIsRevealed] = useState(false)
+  const timingRef = useRef<{
+    elapsedMs: Record<string, number>
+    activeQuestionId: string | null
+    startedAt: number | null
+  }>({
+    elapsedMs: Object.fromEntries(
+      Object.entries(initialSession.questionTimings ?? {}).map(([questionId, seconds]) => [
+        questionId,
+        seconds * 1000,
+      ]),
+    ),
+    activeQuestionId: null,
+    startedAt: null,
+  })
   const toolsAnchorRef = useRef<HTMLDivElement>(null)
   const [drawingMode, setDrawingMode] = useState(false)
   const [activeMarkerTool, setActiveMarkerTool] = useState<MarkerToolSelection>(
@@ -195,6 +212,8 @@ export function ExamView({
     if (trigger) window.requestAnimationFrame(() => trigger.focus())
   }, [])
   const saveExamSession = storage.saveExamSession
+  const sessionRef = useRef(session)
+  sessionRef.current = session
   const {
     addExamRecord,
     clearExamSession,
@@ -243,6 +262,21 @@ export function ExamView({
     },
     [clearQuestionDrawings],
   )
+  const flushQuestionTiming = useCallback(() => {
+    const timing = timingRef.current
+    if (timing.activeQuestionId && timing.startedAt !== null) {
+      const now = performance.now()
+      timing.elapsedMs[timing.activeQuestionId] =
+        (timing.elapsedMs[timing.activeQuestionId] ?? 0) +
+        Math.max(0, now - timing.startedAt)
+      timing.startedAt = now
+    }
+    return Object.fromEntries(
+      Object.entries(timing.elapsedMs)
+        .filter(([, milliseconds]) => milliseconds > 0)
+        .map(([questionId, milliseconds]) => [questionId, milliseconds / 1000]),
+    )
+  }, [])
 
   useEffect(() => {
     if (!toolsOpen) return
@@ -295,6 +329,49 @@ export function ExamView({
   }, [saveExamSession, session])
 
   useEffect(() => {
+    const timing = timingRef.current
+    const activeQuestionId = currentQuestion?.id ?? null
+    if (timing.activeQuestionId !== activeQuestionId) {
+      const questionTimings = flushQuestionTiming()
+      timing.activeQuestionId = activeQuestionId
+      timing.startedAt = null
+      setSession((current) => ({ ...current, questionTimings }))
+    }
+
+    const updatePauseState = () => {
+      const shouldPause =
+        document.hidden || Boolean(document.querySelector('[aria-modal="true"]'))
+      if (shouldPause && timing.startedAt !== null) {
+        const questionTimings = flushQuestionTiming()
+        timing.startedAt = null
+        setSession((current) => ({ ...current, questionTimings }))
+        saveExamSession({
+          ...sessionRef.current,
+          questionTimings,
+        })
+      } else if (!shouldPause && timing.activeQuestionId && timing.startedAt === null) {
+        timing.startedAt = performance.now()
+      }
+    }
+
+    updatePauseState()
+    document.addEventListener('visibilitychange', updatePauseState)
+    const observer = new MutationObserver(updatePauseState)
+    if (document.body) observer.observe(document.body, { childList: true, subtree: true })
+    const intervalId = window.setInterval(() => {
+      if (timing.startedAt === null) return
+      const questionTimings = flushQuestionTiming()
+      setSession((current) => ({ ...current, questionTimings }))
+    }, 1000)
+
+    return () => {
+      document.removeEventListener('visibilitychange', updatePauseState)
+      observer.disconnect()
+      window.clearInterval(intervalId)
+    }
+  }, [currentQuestion?.id, flushQuestionTiming, saveExamSession])
+
+  useEffect(() => {
     if (
       storage.backupRestoreVersion === 0 ||
       storage.backupRestoreVersion === restoredBackupVersionRef.current
@@ -338,12 +415,17 @@ export function ExamView({
   const submitExam = useCallback(() => {
     if (submittedRef.current || examQuestions.length === 0) return
     submittedRef.current = true
-    const record = createExamRecord(certificate, examQuestions, session, allQuestions)
+    const finalSession = {
+      ...session,
+      questionTimings: flushQuestionTiming(),
+    }
+    timingRef.current.startedAt = null
+    const record = createExamRecord(certificate, examQuestions, finalSession, allQuestions)
 
     examQuestions.forEach((question) =>
       recordQuestionResult(
         question.id,
-        session.answers[question.id] === question.answerIndex,
+        finalSession.answers[question.id] === question.answerIndex,
       ),
     )
     addExamRecord(record)
@@ -355,6 +437,7 @@ export function ExamView({
     certificate,
     clearExamSession,
     examQuestions,
+    flushQuestionTiming,
     onComplete,
     recordQuestionResult,
     session,
@@ -363,12 +446,17 @@ export function ExamView({
   const finishPractice = useCallback(() => {
     if (submittedRef.current || examQuestions.length === 0) return
     submittedRef.current = true
-    const record = createExamRecord(certificate, examQuestions, session, allQuestions)
+    const finalSession = {
+      ...session,
+      questionTimings: flushQuestionTiming(),
+    }
+    timingRef.current.startedAt = null
+    const record = createExamRecord(certificate, examQuestions, finalSession, allQuestions)
 
     examQuestions.forEach((question) =>
       recordQuestionResult(
         question.id,
-        session.answers[question.id] === question.answerIndex,
+        finalSession.answers[question.id] === question.answerIndex,
       ),
     )
     clearExamSession()
@@ -378,6 +466,7 @@ export function ExamView({
     certificate,
     clearExamSession,
     examQuestions,
+    flushQuestionTiming,
     onComplete,
     recordQuestionResult,
     session,
@@ -506,6 +595,27 @@ export function ExamView({
       const current = examQuestions[session.currentQuestionIndex]
       if (!current) return
 
+      const isSpaceKey = event.key === ' ' || event.code === 'Space'
+      const isControlTarget =
+        (activeElement instanceof Element &&
+          activeElement.closest('input, textarea, button, select') !== null) ||
+        (eventTarget !== null &&
+          eventTarget.closest('input, textarea, button, select') !== null)
+      if (
+        isSpaceKey &&
+        session.mode === 'study' &&
+        hideStudyAnswers &&
+        !toolsOpen &&
+        !isControlTarget &&
+        !eventTarget?.closest(
+          '[data-overlay="tools-popover"], [data-exam-tool="mini-calculator"]',
+        )
+      ) {
+        setIsRevealed((revealed) => !revealed)
+        event.preventDefault()
+        return
+      }
+
       if (event.key.toLowerCase() === 'm') {
         setDrawingMode((currentMode) => !currentMode)
         if (storage.preferences.hideMarkerToolbar) {
@@ -548,7 +658,7 @@ export function ExamView({
           Math.max(session.currentQuestionIndex + direction, 0),
           examQuestions.length - 1,
         )
-        setSession((previous) => ({ ...previous, currentQuestionIndex: nextIndex }))
+        moveToQuestion(nextIndex)
         event.preventDefault()
         return
       }
@@ -575,6 +685,7 @@ export function ExamView({
     session.currentQuestionIndex,
     session.choiceOrders,
     session.mode,
+    hideStudyAnswers,
     toolsOpen,
     calculatorOpen,
     storage.preferences.hideMarkerToolbar,
@@ -636,7 +747,16 @@ export function ExamView({
   }
 
   const moveToQuestion = (index: number) => {
-    setSession((current) => ({ ...current, currentQuestionIndex: index }))
+    if (index === session.currentQuestionIndex) return
+    const questionTimings = flushQuestionTiming()
+    timingRef.current.activeQuestionId = null
+    timingRef.current.startedAt = null
+    setIsRevealed(false)
+    setSession((current) => ({
+      ...current,
+      currentQuestionIndex: index,
+      questionTimings,
+    }))
   }
 
   const selectMarkerTool = (tool: MarkerToolSelection) => {
@@ -671,7 +791,9 @@ export function ExamView({
       exitStudy()
       return
     }
-    storage.saveExamSession(session)
+    const finalSession = { ...session, questionTimings: flushQuestionTiming() }
+    timingRef.current.startedAt = null
+    storage.saveExamSession(finalSession)
     onExit()
   }
 
@@ -700,6 +822,7 @@ export function ExamView({
   const correctDisplayNumber = displayNumberForOriginal(currentQuestion.answerIndex)
   const isPractice = session.mode === 'practice'
   const isStudy = session.mode === 'study'
+  const showStudyAnswers = !hideStudyAnswers || isRevealed
   const completionLabel = isPractice ? '학습 완료 및 결과 보기' : '답안 제출'
 
   return (
@@ -755,6 +878,8 @@ export function ExamView({
         .exam-timer-toggle:hover .timer-label{color:var(--color-primary)}
         .exam-timer-hidden-toggle{min-height:32px;padding:6px 10px;border:1px solid color-mix(in srgb,var(--color-border) 52%,transparent);border-radius:999px;background:var(--color-card);color:var(--color-muted);font:inherit;font-size:.74rem;cursor:pointer}
         .exam-timer-hidden-toggle:hover{border-color:var(--color-primary);color:var(--color-primary)}
+        .study-answer-toggle[aria-pressed=true]{border-color:var(--color-primary);background:color-mix(in srgb,var(--color-primary) 9%,var(--color-card));color:var(--color-primary)}
+        .study-reveal-button{width:100%;margin-top:14px;min-height:48px;border:1px solid var(--color-primary);border-radius:9px;background:color-mix(in srgb,var(--color-primary) 8%,var(--color-card));color:var(--color-primary);font:inherit;font-weight:750}
         @media(max-width:760px){.submit-dialog .dialog-actions{flex-direction:column}}
         @media(max-width:760px){.exam-toolbar-view-controls{width:100%;order:3}.exam-layout.is-omr-hidden{grid-template-columns:minmax(0,1fr)}}
       `}</style>
@@ -874,9 +999,22 @@ export function ExamView({
         </div>
         <div className="exam-toolbar-actions">
           {isStudy ? (
-            <button className="button button-secondary" type="button" onClick={exitToHome}>
-              학습 종료(홈으로)
-            </button>
+            <>
+              <button
+                className="button button-secondary study-answer-toggle"
+                type="button"
+                aria-pressed={hideStudyAnswers}
+                onClick={() => {
+                  if (!hideStudyAnswers) setIsRevealed(false)
+                  setHideStudyAnswers((hidden) => !hidden)
+                }}
+              >
+                정답 가리기
+              </button>
+              <button className="button button-secondary" type="button" onClick={exitToHome}>
+                학습 종료(홈으로)
+              </button>
+            </>
           ) : (
             <>
               <button className="button button-secondary" type="button" onClick={exitToHome}>
@@ -970,7 +1108,7 @@ export function ExamView({
               const isSelected = selectedAnswer === answerIndex
               const isEliminated = eliminatedAnswers.includes(answerIndex)
               const showCorrectAnswer =
-                isStudy || (isPractice && selectedAnswer !== null)
+                (isStudy && showStudyAnswers) || (isPractice && selectedAnswer !== null)
               const isCorrect = showCorrectAnswer && answerIndex === currentQuestion.answerIndex
               const isIncorrect =
                 isPractice &&
@@ -978,7 +1116,7 @@ export function ExamView({
                 answerIndex !== currentQuestion.answerIndex
               const isMutedChoice =
                 (isPractice && selectedAnswer !== null && !isCorrect && !isIncorrect) ||
-                (isStudy && !isCorrect)
+                (isStudy && showStudyAnswers && !isCorrect)
 
               return (
                 <div
@@ -1030,6 +1168,16 @@ export function ExamView({
             })}
           </div>
 
+          {isStudy && hideStudyAnswers && (
+            <button
+              className="study-reveal-button"
+              type="button"
+              onClick={() => setIsRevealed((revealed) => !revealed)}
+            >
+              {isRevealed ? '정답 · 해설 숨기기 (Space)' : '정답 · 해설 확인 (Space)'}
+            </button>
+          )}
+
           {isPractice && selectedAnswer !== null && (
             <section className="learning-feedback" aria-live="polite">
               <h3 className={selectedAnswer === currentQuestion.answerIndex ? 'is-correct' : 'is-incorrect'}>
@@ -1060,7 +1208,7 @@ export function ExamView({
             </section>
           )}
 
-          {isStudy && (
+          {isStudy && showStudyAnswers && (
             <section className="learning-feedback" aria-label="정답과 해설">
               <h3>정답 {correctDisplayNumber}번</h3>
               <p className="feedback-emphasis">{choiceReason(currentQuestion.answerIndex)}</p>

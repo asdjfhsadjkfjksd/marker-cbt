@@ -124,6 +124,7 @@ export interface ExamSession {
   eliminatedChoices: Record<string, AnswerIndex[]>
   bookmarkedQuestionIds: string[]
   currentQuestionIndex: number
+  questionTimings?: Record<string, number>
 }
 
 export interface SubjectScore {
@@ -152,6 +153,7 @@ export interface ExamRecord {
   wrongQuestionIds: string[]
   subjectScores: SubjectScore[]
   failedSubjects: string[]
+  questionTimings?: Record<string, number>
 }
 
 export type QuestionNotes = Record<string, string>

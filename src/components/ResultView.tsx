@@ -20,6 +20,12 @@ function formatDuration(seconds: number): string {
   return `${Math.floor(seconds / 60)}분 ${String(seconds % 60).padStart(2, '0')}초`
 }
 
+function formatQuestionDuration(seconds: number): string {
+  const roundedSeconds = Math.max(1, Math.round(seconds))
+  if (roundedSeconds < 60) return `${roundedSeconds}초`
+  return `${Math.floor(roundedSeconds / 60)}분 ${String(roundedSeconds % 60).padStart(2, '0')}초`
+}
+
 function getChoiceReason(question: Question, index: AnswerIndex): string {
   const explanations =
     question.choiceExplanations ?? CHOICE_EXPLANATIONS[question.id]
@@ -93,6 +99,21 @@ export function ResultView({
     if (filter === 'bookmarked') return bookmarkedIds.has(question.id)
     return true
   })
+  const timedQuestions = resultQuestions
+    .map((question, index) => ({
+      question,
+      index,
+      seconds: record.questionTimings?.[question.id] ?? 0,
+    }))
+    .filter(({ seconds }) => Number.isFinite(seconds) && seconds > 0)
+  const averageQuestionTime =
+    timedQuestions.length > 0
+      ? timedQuestions.reduce((total, item) => total + item.seconds, 0) /
+        timedQuestions.length
+      : 0
+  const longestQuestions = [...timedQuestions]
+    .sort((left, right) => right.seconds - left.seconds)
+    .slice(0, 3)
   const scoredTotal = record.subjectScores.reduce((sum, score) => sum + score.total, 0)
   const correctCount =
     scoredTotal > 0
@@ -180,6 +201,19 @@ export function ResultView({
         .result-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:30px}
         .result-empty{padding:28px;border:1px dashed var(--color-border);border-radius:10px;color:var(--color-muted);text-align:center}
         .result-grade-note{margin:8px 0 0;color:var(--color-muted);font-size:.8rem}
+        .dwell-insight{display:grid;gap:12px;margin-top:24px;padding:17px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-card);color:var(--color-text);word-break:keep-all;overflow-wrap:break-word}
+        .dwell-insight h2{margin:0;font-size:1.04rem}
+        .dwell-average{margin:0;color:var(--color-muted);font-size:.86rem}
+        .dwell-top-list{display:grid;gap:7px}
+        .dwell-top-item{display:flex;width:100%;min-width:0;align-items:center;gap:10px;padding:9px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-card);color:var(--color-text);font:inherit;text-align:left}
+        .dwell-top-item:hover{border-color:var(--color-primary)}
+        .dwell-top-number{flex:0 0 auto;color:var(--color-muted);font-size:.78rem}
+        .dwell-top-preview{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.82rem}
+        .dwell-top-time{flex:0 0 auto;font-size:.8rem}
+        .dwell-status{flex:0 0 auto;padding:3px 7px;border-radius:999px;font-size:.68rem}
+        .dwell-status.is-correct{background:var(--badge-correct-bg);color:var(--badge-correct-text)}
+        .dwell-status.is-wrong{background:var(--badge-wrong-bg);color:var(--badge-wrong-text)}
+        .result-question-card{word-break:keep-all;overflow-wrap:break-word;scroll-margin-top:24px}
         @media(max-width:640px){.result-report{padding-top:25px}.result-hero{grid-template-columns:1fr;padding:20px}.result-verdict{grid-column:1;grid-row:auto;justify-self:start}}
       `}</style>
 
@@ -212,6 +246,41 @@ export function ResultView({
           </span>
         </div>
       </section>
+
+      {timedQuestions.length > 0 && (
+        <section className="dwell-insight" aria-labelledby="dwell-insight-heading">
+          <p className="dwell-average tabular-nums">
+            문항당 평균 풀이 시간 · 평균 {formatQuestionDuration(averageQuestionTime)}
+          </p>
+          <h2 id="dwell-insight-heading">시간이 오래 걸린 문제 TOP 3</h2>
+          <div className="dwell-top-list">
+            {longestQuestions.map(({ question, index, seconds }) => {
+              const isCorrect = record.answers[question.id] === question.answerIndex
+              return (
+                <button
+                  className="dwell-top-item"
+                  type="button"
+                  key={question.id}
+                  onClick={() =>
+                    document
+                      .getElementById(`result-question-${question.id}`)
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                  }
+                >
+                  <span className="dwell-top-number tabular-nums">{index + 1}번</span>
+                  <span className="dwell-top-preview">{question.body}</span>
+                  <span className="dwell-top-time tabular-nums">
+                    {formatQuestionDuration(seconds)}
+                  </span>
+                  <span className={`dwell-status ${isCorrect ? 'is-correct' : 'is-wrong'}`}>
+                    {isCorrect ? '정답' : '오답'}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </section>
+      )}
 
       <section className="result-subjects" aria-labelledby="subject-report-heading">
         <h2 id="subject-report-heading">과목별 성적 분석</h2>
@@ -277,6 +346,7 @@ export function ResultView({
                 <article
                   className={`result-question-card${isCorrect ? ' is-correct' : ' is-wrong'}`}
                   key={question.id}
+                  id={`result-question-${question.id}`}
                 >
                   <h3 className="result-question-title">
                     <span>{index + 1}. {question.subject}</span>

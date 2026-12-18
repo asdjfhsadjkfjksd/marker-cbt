@@ -117,6 +117,7 @@ type StoredExamRecord = {
   wrongQuestionIds?: string[]
   subjectScores: StoredSubjectScore[]
   failedSubjects: string[]
+  questionTimings?: Record<string, number>
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -219,6 +220,16 @@ function isAnswersRecord(value: unknown): value is Record<string, AnswerIndex | 
   )
 }
 
+function isQuestionTimingsRecord(value: unknown): value is Record<string, number> {
+  return (
+    isRecord(value) &&
+    Object.values(value).every(
+      (seconds: unknown) =>
+        typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= 0,
+    )
+  )
+}
+
 function isQuestion(value: unknown): value is Question {
   return (
     isRecord(value) &&
@@ -311,6 +322,8 @@ function isStoredExamSession(value: unknown): value is StoredExamSession {
     (value.mode === undefined || isExamMode(value.mode)) &&
     (value.questionIds === undefined || isStringArray(value.questionIds)) &&
     (value.choiceOrders === undefined || isChoiceOrdersRecord(value.choiceOrders)) &&
+    (value.questionTimings === undefined ||
+      isQuestionTimingsRecord(value.questionTimings)) &&
     (value.isUnlimitedTime === undefined || typeof value.isUnlimitedTime === 'boolean') &&
     (value.remainingSec === undefined ||
       value.remainingSec === null ||
@@ -391,6 +404,10 @@ function reconcileExamSession(
       validQuestionIds,
     ),
     choiceOrders: filterQuestionRecord(session.choiceOrders, validQuestionIds),
+    questionTimings:
+      session.questionTimings === undefined
+        ? undefined
+        : filterQuestionRecord(session.questionTimings, validQuestionIds),
     bookmarkedQuestionIds: session.bookmarkedQuestionIds.filter((questionId) =>
       validQuestionIds.has(questionId),
     ),
@@ -444,7 +461,9 @@ function isStoredExamRecord(value: unknown): value is StoredExamRecord {
     (value.questionIds === undefined || isStringArray(value.questionIds)) &&
     (value.answers === undefined || isAnswersRecord(value.answers)) &&
     (value.bookmarkedQuestionIds === undefined || isStringArray(value.bookmarkedQuestionIds)) &&
-    (value.wrongQuestionIds === undefined || isStringArray(value.wrongQuestionIds))
+    (value.wrongQuestionIds === undefined || isStringArray(value.wrongQuestionIds)) &&
+    (value.questionTimings === undefined ||
+      isQuestionTimingsRecord(value.questionTimings))
   )
 }
 
