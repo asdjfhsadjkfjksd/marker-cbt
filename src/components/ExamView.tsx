@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import { Calculator, Wrench } from 'lucide-react'
 import { CHOICE_EXPLANATIONS } from '../data/choiceExplanations'
@@ -202,6 +202,32 @@ export function ExamView({
   const [markerColor, setMarkerColor] = useState('#F59E0B')
   const [markerWidth, setMarkerWidth] = useState(22)
   const [whitePeek, setWhitePeek] = useState(false)
+  const markerSessionKey = JSON.stringify([
+    initialSession.id,
+    initialSession.certId,
+    initialSession.mode,
+    initialSession.questionIds,
+  ])
+  const [initializedMarkerSessionKey, setInitializedMarkerSessionKey] = useState<
+    string | null
+  >(null)
+  const shouldResetMarkerSession =
+    initializedMarkerSessionKey !== markerSessionKey
+  const markerToolbarHidden =
+    shouldResetMarkerSession || storage.preferences.hideMarkerToolbar
+  const markerDrawingMode = drawingMode && !shouldResetMarkerSession
+  const setMarkerToolbarHidden = useCallback(
+    (hidden: boolean) => {
+      storage.setHideMarkerToolbar(hidden)
+      setDrawingMode(!hidden)
+    },
+    [storage.setHideMarkerToolbar],
+  )
+  useLayoutEffect(() => {
+    if (!shouldResetMarkerSession) return
+    setMarkerToolbarHidden(true)
+    setInitializedMarkerSessionKey(markerSessionKey)
+  }, [markerSessionKey, setMarkerToolbarHidden, shouldResetMarkerSession])
   const submittedRef = useRef(false)
   const submitRef = useRef<() => void>(() => undefined)
   const studyExitRef = useRef<() => void>(() => undefined)
@@ -617,9 +643,10 @@ export function ExamView({
       }
 
       if (event.key.toLowerCase() === 'm') {
-        setDrawingMode((currentMode) => !currentMode)
-        if (storage.preferences.hideMarkerToolbar) {
-          storage.setHideMarkerToolbar(false)
+        if (markerToolbarHidden) {
+          setMarkerToolbarHidden(false)
+        } else {
+          setDrawingMode((currentMode) => !currentMode)
         }
         event.preventDefault()
         return
@@ -688,8 +715,8 @@ export function ExamView({
     hideStudyAnswers,
     toolsOpen,
     calculatorOpen,
-    storage.preferences.hideMarkerToolbar,
-    storage.setHideMarkerToolbar,
+    markerToolbarHidden,
+    setMarkerToolbarHidden,
     storage.toggleBookmark,
     storage.recordQuestionResult,
   ])
@@ -989,12 +1016,12 @@ export function ExamView({
           <button
             className="exam-toolbar-view-toggle"
             type="button"
-            aria-pressed={storage.preferences.hideMarkerToolbar}
+            aria-pressed={markerToolbarHidden}
             onClick={() =>
-              storage.setHideMarkerToolbar(!storage.preferences.hideMarkerToolbar)
+              setMarkerToolbarHidden(!markerToolbarHidden)
             }
           >
-            {storage.preferences.hideMarkerToolbar ? '필기 바 보기' : '필기 바 숨김'}
+            {markerToolbarHidden ? '필기 바 보기' : '필기 바 숨김'}
           </button>
         </div>
         <div className="exam-toolbar-actions">
@@ -1056,7 +1083,7 @@ export function ExamView({
 
           <MarkerToolbar
             theme={storage.preferences.theme}
-            drawingMode={drawingMode}
+            drawingMode={markerDrawingMode}
             activeTool={activeMarkerTool}
             color={markerColor}
             width={markerWidth}
@@ -1064,10 +1091,10 @@ export function ExamView({
             hasWhiteout={hasWhiteout}
             whitePeek={whitePeek}
             position={storage.preferences.toolbarPosition}
-            isHidden={storage.preferences.hideMarkerToolbar}
+            isHidden={markerToolbarHidden}
             onToggleMode={() => setDrawingMode((currentMode) => !currentMode)}
             onToggleHide={() =>
-              storage.setHideMarkerToolbar(!storage.preferences.hideMarkerToolbar)
+              setMarkerToolbarHidden(!markerToolbarHidden)
             }
             onTogglePosition={() =>
               storage.setToolbarPosition(
@@ -1252,7 +1279,7 @@ export function ExamView({
             questionId={currentQuestion.id}
             strokes={questionStrokes}
             theme={storage.preferences.theme}
-            drawingMode={drawingMode}
+            drawingMode={markerDrawingMode}
             activeTool={activeMarkerTool}
             color={markerColor}
             width={markerWidth}
